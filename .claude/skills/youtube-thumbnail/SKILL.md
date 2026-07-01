@@ -26,6 +26,7 @@ Core tools used by this workflow:
 | `media_import_url` | Import a web image URL directly into Higgsfield storage (skips upload/confirm) |
 | `generate_image` | Generate a thumbnail — model `nano_banana_pro`, `aspect_ratio: "16:9"`, `resolution: "2k"` |
 | `job_display` | Inspect/re-display a generation job and get its result URL |
+| `show_characters` | List the user's trained Soul Characters (identity models) — see "Soul Characters" below |
 
 **Uploading local files (headshot, downloaded refs):**
 1. Call `media_upload` with `files: [{filename, content_type}, ...]` — batch all files in ONE call
@@ -49,6 +50,31 @@ generate_image params:
 ```
 
 Jobs are async — they return `status: "pending"` with a job `id`. Poll `job_display` with the job id until the result is ready, then download the result image URL with `curl -sL "<url>" -o <output path>`. A prior generation's **job id** can be passed directly as a `medias[].value` in a new generation — this is how iteration works (no re-upload needed).
+
+### Soul Characters (identity lock — use when available)
+
+If the user has a **trained Higgsfield Soul Character**, use it — it produces a far stronger likeness than raw headshot photos. Check at the start of every session:
+
+```
+show_characters action: "list", status: "ready"
+```
+
+If a ready Soul exists (confirm with the user if there's more than one, or if the Soul name doesn't obviously match the user):
+
+1. **Generate identity-locked portraits** with the Soul model — one per concept, matching each concept's pose/emotion:
+   ```
+   generate_image params:
+     model: "soul_2"
+     quality: "2k"
+     aspect_ratio: "3:4"
+     soul_id: "<soul id from show_characters>"
+     prompt: "YouTube thumbnail style portrait, waist-up, [wardrobe], [pose/expression matching the concept], dramatic studio lighting, dark moody blurred background, high contrast, photorealistic"
+   ```
+2. **Use each Soul portrait as the headshot reference** in the Nano Banana Pro generation — pass the portrait's **job id** directly as the first `medias[].value` (no download/re-upload needed).
+
+**Why the two-step:** `soul_id` only works with the Soul models (`soul_2` / `soul_cinema_studio`), which are great at faces but not at text-heavy composite designs. Nano Banana Pro handles the full thumbnail design but can't take a `soul_id`. Soul portrait → Nano Banana Pro reference chains the strengths of both.
+
+If no Soul exists, fall back to the headshot photos in `assets/headshots/` (Step 1). If the user asks for even stronger likeness later, suggest training a Soul (5-20 photos, ~10 min, one-time) via `show_characters action: "train"`.
 
 **Fallback:** if no Higgsfield MCP server is connected, use the bundled Gemini script instead (`scripts/generate_thumbnail.py`, requires `GEMINI_API_KEY` in `.env`). Same prompts, same workflow — see "Gemini Fallback" at the bottom.
 
@@ -124,9 +150,9 @@ All you need from the user is the **video topic or title**. Don't ask follow-up 
 
 **However, do ask about specific visual elements.** Before designing, ask the user if there are any specific logos, products, tools, screenshots, or other visual assets that should appear in the thumbnail. For example: "Should I include any specific logos (Claude, Cursor, etc.) or product shots?" This takes 5 seconds and avoids wasting a generation on the wrong references.
 
-Pick the first available headshot from `.claude/skills/youtube-thumbnail/assets/headshots/`. If the folder is empty, tell the user to add a headshot photo there first. If multiple headshots are available, pick the one whose expression best matches each concept (see Step 2) — you can use different headshots for different concepts.
+Make sure the Higgsfield MCP tools are loaded (see "Generation Engine" above), then check for a trained Soul Character with `show_characters action: "list", status: "ready"`. **If a ready Soul exists, prefer it** — you'll generate identity-locked portraits per concept in Step 3 (see "Soul Characters" above) instead of uploading headshot files.
 
-Make sure the Higgsfield MCP tools are loaded (see "Generation Engine" above). Upload the selected headshot(s) now via `media_upload` → curl PUT → `media_confirm`, and note the `media_id` — you'll reuse it for all 4 concepts.
+If there's no Soul, pick the first available headshot from `.claude/skills/youtube-thumbnail/assets/headshots/`. If the folder is empty, tell the user to add a headshot photo there first. If multiple headshots are available, pick the one whose expression best matches each concept (see Step 2) — you can use different headshots for different concepts. Upload the selected headshot(s) now via `media_upload` → curl PUT → `media_confirm`, and note the `media_id` — you'll reuse it for all 4 concepts.
 
 ### Step 1b: Search for High-Performing Example Thumbnails
 
@@ -230,7 +256,7 @@ generate_image params:
   resolution: "2k"
   prompt: "{concept prompt}"
   medias: [
-    {role: "image", value: "{headshot media_id}"},
+    {role: "image", value: "{headshot media_id OR Soul portrait job id}"},  # identity ref, always first
     {role: "image", value: "{concept-specific ref media_id}"},   # only refs this concept uses
     {role: "image", value: "{example thumbnail media_id}"}       # optional style examples
   ]
@@ -455,7 +481,7 @@ Run through this after every generation:
 | Generation job stays pending | Image jobs can take 1-3 minutes at 2k. Keep polling `job_display`. If it fails, re-fire that one concept — the other 3 are unaffected. |
 | search_examples.py "out of credits" or "Invalid API key" | Scrape Creators API needs credits topped up. Skip Step 1b — it's enhancement, not required. |
 | No image returned / content flagged | Simplify the prompt. Remove any potentially flagged content. Try again. |
-| Person doesn't look like the headshot | Add more explicit instruction: "Use the exact likeness from the first attached reference photo." Try a different headshot with clearer lighting. |
+| Person doesn't look like the headshot | If the user has a Soul Character, generate a Soul portrait (`soul_2` + `soul_id`) and use its job id as the reference — this is the strongest likeness fix. Otherwise add more explicit instruction: "Use the exact likeness from the first attached reference photo," or try a different headshot with clearer lighting. |
 | Text is garbled or unreadable | Nano Banana Pro renders text well but isn't perfect. Re-run, or generate without text and add it in post-production (Figma, Canva, etc.). |
 | Wrong aspect ratio | Check that `aspect_ratio: "16:9"` was passed. If the output looks wrong, check the saved file dimensions. |
 | One of the 4 fails | The other 3 still save fine. Re-run just the failed one. |

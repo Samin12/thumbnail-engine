@@ -17,6 +17,8 @@ Then follow the setup steps it prints (connect the Higgsfield MCP, customize CLA
 
 The skill is a markdown file (`.claude/skills/youtube-thumbnail/SKILL.md`) that teaches Claude Code a specialized thumbnail design workflow. Image generation runs through the Higgsfield MCP server — Claude uploads your headshot and reference images, prompts Nano Banana Pro with 4 different concepts based on thumbnail psychology, and composites the results into a comparison grid with the bundled Pillow scripts.
 
+**Soul Character support:** if you've trained a [Higgsfield Soul](https://higgsfield.ai) on your face, the skill detects it automatically and generates identity-locked portraits with it for each concept — a much stronger likeness than plain headshot photos. No Soul? It falls back to the headshots folder.
+
 When you type `/youtube-thumbnail`, Claude reads the skill definition and follows the process step by step — gathering reference images, crafting 4 different concepts, generating them in parallel via Higgsfield, and presenting a comparison grid. Iteration is built in: pick a direction, describe changes, and the skill refines it using the previous generation as a reference.
 
 ## Requirements
