@@ -1,0 +1,26 @@
+# Environment & dependencies
+.env
+.venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Claude Code local config
+.claude/settings.local.json
+
+# Personal content
+CLAUDE.md
+.claude/skills/youtube-thumbnail/assets/headshots/*.png
+.claude/skills/youtube-thumbnail/assets/headshots/*.jpg
+!.claude/skills/youtube-thumbnail/assets/headshots/samin-*.jpg
+.claude/skills/youtube-thumbnail/brand-style.md
+
+# Generated outputs
+workspace/
+.claude/skills/youtube-thumbnail/references/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
